@@ -1,10 +1,23 @@
 import numpy as np
 
-# Cấu hình vùng màn hình quét Game (Left, Top, Width, Height)
-# Để None nếu muốn chụp full màn hình chính
-GAME_REGION = (0, 0, 1920, 1080)  # Ví dụ: Màn hình chính Full HD
+# Cau hinh vung man hinh quet Game (Left, Top, Width, Height)
+# De None neu muon chup full man hinh chinh
+GAME_REGION = (0, 0, 1920, 1080)  # Vi du: Man hinh chinh Full HD
 
-# Cấu hình danh sách Currency ưu tiên nhặt (Không phân biệt hoa thường)
+# Cau hinh vung chup de doc trang thai map (HUD top-right cho "Map Complete")
+# De None neu muon chup full man hinh
+MAP_STATUS_REGION = None
+
+# So buoc di khong thay quai/loot truoc khi tinh la map xong
+MAX_IDLE_SEARCH = 30
+
+# So vong lap khong thay quai truoc khi thoat khoi trang thai giao tranh
+COMBAT_TIMEOUT = 5
+
+# Tu khoa OCR nhan dien map hoan thanh
+MAP_COMPLETE_KEYWORDS = ["map complete", "map completed"]
+
+# Cau hinh danh sach Currency uu tien nhat (Khong phan biet hoa thuong)
 PRIORITY_CURRENCIES = [
     "divine", 
     "exalted", 
@@ -13,42 +26,42 @@ PRIORITY_CURRENCIES = [
     "gemcutter"
 ]
 
-# Cấu hình HSV cho Vật phẩm / Viền rương (Ví dụ: Màu Vàng / Gold)
+# Cau hinh HSV cho Vat pham / Vien ruong (Vi du: Mau Vang / Gold)
 LOWER_LOOT_YELLOW = np.array([20, 100, 100])
 UPPER_LOOT_YELLOW = np.array([30, 255, 255])
 
-# Kích thước tối thiểu của chữ/rương để tránh nhiễu
+# Kich thuoc toi thieu cua chu/ruong de tranh nhieu
 LOOT_SIZE_MIN = 10
 
-# Cấu hình màu thanh máu quái dạng mã Hex (mặc định là đỏ)
+# Cau hinh mau thanh mau quai dang ma Hex (mac dinh la do)
 HP_HEX_COLOR = "#ff0000"
 
-# Kích thước khung thanh máu quái (pixel)
+# Kich thuoc khung thanh mau quai (pixel)
 HP_BAR_WIDTH_MIN, HP_BAR_WIDTH_MAX = 20, 150
 HP_BAR_HEIGHT_MIN, HP_BAR_HEIGHT_MAX = 3, 15
 
-# Cấu hình Tương tác Chuột
-LOOT_CLICK_MODE = "left"  # "left" (chuột trái) hoặc "right" (chuột phải)
-LOOT_CLICK_COUNT = 1      # 1 nếu nhấp đơn, 2 nếu nhấp đúp (Double click)
+# Cau hinh Tuong tac Chuot
+LOOT_CLICK_MODE = "left"  # "left" (chuot trai) hoac "right" (chuot phai)
+LOOT_CLICK_COUNT = 1      # 1 neu nhap don, 2 neu nhap dup (Double click)
 
-# Cấu hình di chuyển
-STEP_DURATION_MIN = 0.2   # Thời gian nhích 1 bước ngắn nhất (giây)
-STEP_DURATION_MAX = 0.4   # Thời gian nhích 1 bước dài nhất (giây)
+# Cau hinh di chuyen
+STEP_DURATION_MIN = 0.2   # Thoi gian nhich 1 buoc ngan nhat (giay)
+STEP_DURATION_MAX = 0.4   # Thoi gian nhich 1 buoc dai nhat (giay)
 
-# Tổ hợp phím di chuyển ngẫu nhiên
+# To hop phim di chuyen ngau nhien
 MOVE_DIRECTIONS = [
     ['w'], ['s'], ['a'], ['d'],
     ['w', 'a'], ['w', 'd'], ['s', 'a'], ['s', 'd']
 ]
 
-# Cấu hình Combo kỹ năng Pháp sư
+# Cau hinh Combo ky nang Phap su
 SKILL_CONFIG = {
     "opener": [
         {"name": "Skill Q", "key": "q", "cast_delay": 0.2},
         {"name": "Skill E", "key": "e", "cast_delay": 0.2}
     ],
     "loop": [
-        {"name": "Lướt né", "key": "space", "cast_delay": 0.3},
+        {"name": "Luot ne", "key": "space", "cast_delay": 0.3},
         {"name": "Skill E", "key": "e", "cast_delay": 0.2}
     ]
 }

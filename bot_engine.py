@@ -4,29 +4,38 @@ import time
 import cv2
 import numpy as np
 import pyautogui
+from PIL import Image
 
 import config
+
+# Thu OCR (Tesseract) tuy chon
+try:
+    import pytesseract
+    _TESSERACT_OK = True
+except Exception:
+    pytesseract = None
+    _TESSERACT_OK = False
 
 pyautogui.PAUSE = 0.05
 
 def hex_to_hsv_range(hex_str, tolerance=20):
     """
-    Chuyển mã Hex (ví dụ #aaaaaa) sang dải HSV (Lower, Upper)
-    tolerance: Độ lệch màu cho phép trong game (để quét được cả khi đổ bóng)
+    Chuyen ma Hex (vi du #aaaaaa) sang dai HSV (Lower, Upper)
+    tolerance: Do lech mau cho phep trong game (de quet duoc ca khi do bong)
     """
     hex_str = hex_str.strip().lstrip('#')
-    # Chuyển Hex sang RGB
+    # Chuyen Hex sang RGB
     r = int(hex_str[0:2], 16)
     g = int(hex_str[2:4], 16)
     b = int(hex_str[4:6], 16)
 
-    # Chuyển RGB sang HSV bằng OpenCV
+    # Chuyen RGB sang HSV bang OpenCV
     rgb_pixel = np.uint8([[[r, g, b]]])
     hsv_pixel = cv2.cvtColor(rgb_pixel, cv2.COLOR_RGB2HSV)[0][0]
 
     h, s, v = hsv_pixel[0], hsv_pixel[1], hsv_pixel[2]
 
-    # Tạo dải màu Lower và Upper xung quanh giá trị HSV vừa tính
+    # Tao dai mau Lower va Upper xung quanh gia tri HSV vua tinh
     lower_hsv = np.array([max(0, h - tolerance), max(0, s - 40), max(0, v - 40)])
     upper_hsv = np.array([min(179, h + tolerance), min(255, s + 40), min(255, v + 40)])
 
@@ -38,7 +47,7 @@ def scan_priority_loot_direct():
 
     region = getattr(config, 'GAME_REGION', None)
 
-    # Chụp ảnh đúng vùng crop (nếu có cấu hình)
+    # Chup anh dung vung crop (neu co cau hinh)
     if region and len(region) == 4 and region[2] > 0 and region[3] > 0:
         screenshot = pyautogui.screenshot(region=region)
         offset_x, offset_y = region[0], region[1]
@@ -63,7 +72,7 @@ def scan_priority_loot_direct():
                 loot_x = offset_x + x + w // 2
                 loot_y = offset_y + y + h // 2
 
-                print(f"-> [LOOT] Click ({loot_x}, {loot_y}) thuộc dải {hex_code}")
+                print(f"-> [LOOT] Click ({loot_x}, {loot_y}) thuoc dai {hex_code}")
                 pyautogui.click(loot_x, loot_y)
                 time.sleep(0.6)
                 return True
@@ -72,10 +81,10 @@ def scan_priority_loot_direct():
 
 
 def scan_and_interact_loot():
-    """Quét màu vàng, nếu thấy Rương/Đồ thì click chuột trực tiếp vào để mở/nhặt."""
+    """Quet mau vang, neu thay Ruong/Do thi click chuot truc tiep vao de mo/nhat."""
     region = getattr(config, 'GAME_REGION', None)
     
-    # 1. Chụp ảnh đúng vùng crop (nếu có cấu hình)
+    # 1. Chup anh dung vung crop (neu co cau hinh)
     if region and len(region) == 4 and region[2] > 0 and region[3] > 0:
         screenshot = pyautogui.screenshot(region=region)
         offset_x, offset_y = region[0], region[1]
@@ -92,13 +101,13 @@ def scan_and_interact_loot():
     for contour in contours:
         x, y, w, h = cv2.boundingRect(contour)
         if w > config.LOOT_SIZE_MIN and h > config.LOOT_SIZE_MIN:
-            # 2. Quy đổi tọa độ từ Crop Image -> Tọa độ màn hình thực tế (Screen Coordinates)
+            # 2. Quy doi toa do tu Crop Image -> Toa do man hinh thuc te (Screen Coordinates)
             loot_x = offset_x + x + w // 2
             loot_y = offset_y + y + h // 2
             
-            print(f"-> [LOOT] Tìm thấy Rương/Đồ tại ({loot_x}, {loot_y}). Đang click...")
+            print(f"-> [LOOT] Tim thay Ruong/Do tai ({loot_x}, {loot_y}). Dang click...")
             
-            # 3. Di chuyển & Click đúng vị trí thực tế
+            # 3. Di chuyen & Click dung vi tri thuc te
             pyautogui.moveTo(loot_x, loot_y, duration=0.1)
             pyautogui.click(button=config.LOOT_CLICK_MODE, clicks=config.LOOT_CLICK_COUNT)
             
@@ -111,7 +120,7 @@ def scan_monster_hp():
     hp_hex = getattr(config, 'HP_HEX_COLOR', '#ff0000')
     lower_hsv, upper_hsv = hex_to_hsv_range(hp_hex, tolerance=25)
 
-    # Chụp ảnh đúng vùng crop (nếu có cấu hình)
+    # Chup anh dung vung crop (neu co cau hinh)
     region = getattr(config, 'GAME_REGION', None)
     if region and len(region) == 4 and region[2] > 0 and region[3] > 0:
         screenshot = pyautogui.screenshot(region=region)
@@ -129,7 +138,7 @@ def scan_monster_hp():
     for contour in contours:
         x, y, w, h = cv2.boundingRect(contour)
         if config.HP_BAR_WIDTH_MIN < w < config.HP_BAR_WIDTH_MAX and config.HP_BAR_HEIGHT_MIN < h < config.HP_BAR_HEIGHT_MAX:
-            # Tọa độ thực tế trên màn hình = Tọa độ khung cắt + Offset màn hình
+            # Toa do thuc te tren man hinh = Toa do khung cat + Offset man hinh
             monster_x = offset_x + x + w // 2
             monster_y = offset_y + y + h + 25
             return (monster_x, monster_y)
@@ -137,7 +146,7 @@ def scan_monster_hp():
     return None
 
 def random_step():
-    """Mô phỏng 1 bước nhích ngẫu nhiên."""
+    """Mo phong 1 buoc nhich ngau nhien."""
     keys = random.choice(config.MOVE_DIRECTIONS)
     duration = random.uniform(config.STEP_DURATION_MIN, config.STEP_DURATION_MAX)
 
@@ -147,41 +156,117 @@ def random_step():
     for k in keys:
         pyautogui.keyUp(k)
 
+class AdvancedMapTracker:
+    """Theo doi trang thai map: boss chet, het content xung quanh, nen dung."""
+    def __init__(self, max_idle_search=None, ocr_check_interval=2.0):
+        self.boss_killed = False
+        self.idle_steps = 0
+        self.max_idle_search = max_idle_search or getattr(config, "MAX_IDLE_SEARCH", 30)
+        self.ocr_available = _TESSERACT_OK
+        self.last_ocr_time = 0.0
+        self.ocr_check_interval = ocr_check_interval
+
+    def check_map_complete_text(self, force=False):
+        """
+        Dung OCR (Tesseract) quet dong chu "Map Complete" tren HUD.
+        Chi chay sau moi khoang thoi gian (hoac force=True) de tiet kiem CPU.
+        """
+        if not self.ocr_available:
+            return
+
+        now = time.time()
+        if not force and now - self.last_ocr_time < self.ocr_check_interval:
+            return
+        self.last_ocr_time = now
+
+        region = getattr(config, "MAP_STATUS_REGION", None)
+        if not region or len(region) != 4 or region[2] <= 0 or region[3] <= 0:
+            return
+
+        try:
+            screenshot = pyautogui.screenshot(region=region)
+            text = pytesseract.image_to_string(Image.fromarray(np.array(screenshot))).lower()
+            keywords = getattr(config, "MAP_COMPLETE_KEYWORDS", ["map complete", "map completed"])
+            for kw in keywords:
+                if kw in text:
+                    self.boss_killed = True
+                    print("[MAP TRACKER] Phat hien 'Map Complete' qua OCR!")
+                    break
+        except Exception as e:
+            print(f"[MAP TRACKER] OCR loi: {e}")
+
+    def update_idle(self, monster_pos, has_loot):
+        """Cap nhat so buoc idle dua tren viec co quai/loot khong."""
+        if monster_pos is None and not has_loot:
+            self.idle_steps += 1
+        else:
+            self.idle_steps = 0
+
+    def should_exit_map(self):
+        """
+        Dieu kien thoat map:
+        - PHAI tieu diet xong Boss (boss_killed = True)
+          VA khong con quai/loot xung quanh (idle_steps >= max_idle_search)
+        - HOAC safety timeout (idle_steps >= max_idle_search * 3) de tranh mac ket
+        """
+        if self.boss_killed and self.idle_steps >= self.max_idle_search:
+            return True
+        if self.idle_steps >= self.max_idle_search * 3:
+            return True
+        return False
+
 class MageComboState:
-    """Quản lý trạng thái combo Opener (Q-E) -> Loop (Space-E)."""
+    """Quan ly trang thai combo Opener (Q-E) -> Loop (Space-E)."""
     def __init__(self, skill_config):
         self.config = skill_config
-        self.is_opener_done = False
+        self.is_opener_done = len(skill_config.get("opener", [])) == 0
         self.opener_index = 0
         self.loop_index = 0
 
     def reset_map(self):
-        print("\n=== RESET MAP: Bắt đầu lại chuỗi kỹ năng từ Q ===")
-        self.is_opener_done = False
+        if self.config.get("opener"):
+            print("\n=== RESET MAP: Bat dau lai chuoi ky nang tu Q ===")
+        self.is_opener_done = len(self.config.get("opener", [])) == 0
         self.opener_index = 0
         self.loop_index = 0
 
+    def _cast_skill(self, skill):
+        """Thuc hien 1 ky nang: thuong (press) hoac niem (channel hold)."""
+        if skill.get("type") == "channel":
+            pyautogui.keyDown(skill['key'])
+            time.sleep(skill.get('hold_time', skill.get('cast_delay', 0.5)))
+            pyautogui.keyUp(skill['key'])
+            time.sleep(skill.get('cast_delay', 0.0))
+        else:
+            pyautogui.press(skill['key'])
+            time.sleep(skill['cast_delay'])
+
     def cast_next_skill(self, target_pos=None):
         if not self.is_opener_done:
-            skill = self.config["opener"][self.opener_index]
+            opener = self.config.get("opener", [])
+            if not opener:
+                self.is_opener_done = True
+                return
+            skill = opener[self.opener_index]
             if target_pos and skill["key"] in ['q', 'e']:
                 pyautogui.moveTo(target_pos[0], target_pos[1], duration=0.05)
 
             print(f"-> [OPENER] Cast: {skill['name']} ({skill['key']})")
-            pyautogui.press(skill['key'])
-            time.sleep(skill['cast_delay'])
+            self._cast_skill(skill)
 
             self.opener_index += 1
-            if self.opener_index >= len(self.config["opener"]):
+            if self.opener_index >= len(opener):
                 self.is_opener_done = True
-                print("-> [XONG OPENER] Chuyển sang Vòng lặp: Lướt -> E")
+                print("-> [XONG OPENER] Chuyen sang Vong lap")
         else:
-            skill = self.config["loop"][self.loop_index]
+            loop = self.config.get("loop", [])
+            if not loop:
+                return
+            skill = loop[self.loop_index]
             if target_pos and skill["key"] == 'e':
                 pyautogui.moveTo(target_pos[0], target_pos[1], duration=0.05)
 
             print(f"-> [LOOP] Cast: {skill['name']} ({skill['key']})")
-            pyautogui.press(skill['key'])
-            time.sleep(skill['cast_delay'])
+            self._cast_skill(skill)
 
-            self.loop_index = (self.loop_index + 1) % len(self.config["loop"])
+            self.loop_index = (self.loop_index + 1) % len(loop)

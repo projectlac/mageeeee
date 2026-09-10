@@ -7,33 +7,33 @@ pyautogui.FAILSAFE = True
 
 def main():
     print("=" * 50)
-    print("Mage Bot sẵn sàng! Đang chờ 3s để chuyển vào Game...")
-    print("Lưu ý: Đẩy chuột vào góc trên-trái màn hình để DỪNG KHẨN CẤP.")
+    print("Mage Bot san sang! Dang cho 3s de chuyen vao Game...")
+    print("Luu y: Day chuot vao goc tren-trai man hinh de DUNG KHAN CAP.")
     print("=" * 50)
     time.sleep(3)
 
     combo = MageComboState(config.SKILL_CONFIG)
     
-    # Bắt đầu map mới
+    # Bat dau map moi
     combo.reset_map()
 
     while True:
-        # 1. ƯU TIÊN CAO NHẤT: Tìm và đánh quái
+        # 1. UU TIEN CAO NHAT: Tim va danh quai
         monster_pos = scan_monster_hp()
 
         if monster_pos:
-            print(f"Phát hiện quái tại {monster_pos}")
+            print(f"Phat hien quai tai {monster_pos}")
             combo.cast_next_skill(target_pos=monster_pos)
-            continue # Đánh xong thì quay lại vòng lặp quét quái tiếp
+            continue # Danh xong thi quay lai vong lap quet quai tiep
             
-        # 2. ƯU TIÊN THỨ 2: An toàn rồi thì tìm Rương và Đồ
+        # 2. UU TIEN THU 2: An toan roi thi tim Ruong va Do
         has_loot = scan_and_interact_loot()
         
         if has_loot:
-            # Nhặt xong 1 món/mở rương thì tiếp tục vòng lặp để quét xem còn đồ rớt ra không
+            # Nhat xong 1 mon/mo ruong thi tiep tuc vong lap de quet xem con do rot ra khong
             continue 
 
-        # 3. ƯU TIÊN CUỐI CÙNG: Không quái, không đồ -> Di chuyển Ziczac tìm vùng mới
+        # 3. UU TIEN CUOI CUNG: Khong quai, khong do -> Di chuyen Ziczac tim vung moi
         random_step()
         time.sleep(0.1)
 
