@@ -1,4 +1,5 @@
 import math
+import os
 import random
 import time
 
@@ -581,19 +582,96 @@ class DodgeManager:
 
 
 class AdvancedMapTracker:
-    """Theo doi trang thai map: boss chet, het content xung quanh, nen dung."""
+    """Theo doi trang thai map: Map Completed va Extra Content da clear chua."""
     def __init__(self, max_idle_search=None, ocr_check_interval=2.0):
-        self.boss_killed = False
+        self.map_completed = False
+        self.content_completed = True
+        self.content_targets = getattr(config, "MAP_CONTENT_TARGETS", [])
+        self.templates = self._load_content_templates()
         self.idle_steps = 0
         self.max_idle_search = max_idle_search or getattr(config, "MAX_IDLE_SEARCH", 30)
         self.ocr_available = _TESSERACT_OK
         self.last_ocr_time = 0.0
         self.ocr_check_interval = ocr_check_interval
 
+    def _load_content_templates(self):
+        """Tai icon content tu thu muc icon_content/ de so sanh tren HUD."""
+        templates = {}
+        targets = self.content_targets or []
+        for name in targets:
+            path = os.path.join("icon_content", f"{name}.webp")
+            if not os.path.exists(path):
+                print(f"[MAP TRACKER] Khong tim thay icon: {path}")
+                continue
+            try:
+                pil_img = Image.open(path).convert("RGB")
+                bgr = cv2.cvtColor(np.array(pil_img), cv2.COLOR_RGB2BGR)
+                templates[name] = bgr
+            except Exception as e:
+                print(f"[MAP TRACKER] Loi tai icon {name}: {e}")
+        return templates
+
+    def _check_content_targets(self, screenshot):
+        """Kiem tra cac icon content muc tieu da co dau tich xanh chua (multi-scale)."""
+        if not self.content_targets:
+            return True
+        if not self.templates:
+            return True
+
+        hub_bgr = cv2.cvtColor(np.array(screenshot), cv2.COLOR_RGB2BGR)
+        match_threshold = getattr(config, "MAP_CONTENT_MATCH_THRESHOLD", 0.75)
+        diff_threshold = getattr(config, "MAP_CONTENT_DIFF_THRESHOLD", 30)
+
+        # Mau xanh cua dau tich hoan thanh
+        green_lower = np.array([35, 60, 100], dtype=np.uint8)
+        green_upper = np.array([85, 255, 255], dtype=np.uint8)
+
+        all_done = True
+        for name, template in self.templates.items():
+            h0, w0 = template.shape[:2]
+            best_val = 0.0
+            best_loc = (0, 0)
+            best_h = best_w = 0
+
+            # Thu nhieu scale vi icon tren HUD co the nho hon file goc
+            for scale in [0.2, 0.3, 0.4, 0.5, 0.6, 0.8, 1.0]:
+                new_w = int(w0 * scale)
+                new_h = int(h0 * scale)
+                if new_w > hub_bgr.shape[1] or new_h > hub_bgr.shape[0] or new_w < 8 or new_h < 8:
+                    continue
+                resized = cv2.resize(template, (new_w, new_h), interpolation=cv2.INTER_AREA)
+                res = cv2.matchTemplate(hub_bgr, resized, cv2.TM_CCOEFF_NORMED)
+                _, max_val, _, max_loc = cv2.minMaxLoc(res)
+                if max_val > best_val:
+                    best_val = max_val
+                    best_loc = max_loc
+                    best_h, best_w = new_h, new_w
+
+            if best_val < match_threshold:
+                # Khong tim thay icon nay trong hub -> co the map khong co content nay
+                print(f"[MAP TRACKER] Khong tim thay icon {name} (score={best_val:.2f})")
+                continue
+
+            x, y = best_loc
+            matched = hub_bgr[y:y+best_h, x:x+best_w]
+            template_resized = cv2.resize(template, (best_w, best_h), interpolation=cv2.INTER_AREA)
+            diff = cv2.absdiff(matched, template_resized)
+            diff_hsv = cv2.cvtColor(diff, cv2.COLOR_BGR2HSV)
+            green_mask = cv2.inRange(diff_hsv, green_lower, green_upper)
+            green_count = cv2.countNonZero(green_mask)
+
+            if green_count < diff_threshold:
+                print(f"[MAP TRACKER] Content {name} chua xong (green={green_count}, score={best_val:.2f})")
+                all_done = False
+            else:
+                print(f"[MAP TRACKER] Content {name} da xong (green={green_count}, score={best_val:.2f})")
+
+        return all_done
+
     def check_map_complete_text(self, force=False):
         """
-        Dung OCR (Tesseract) quet dong chu "Map Complete" tren HUD.
-        Chi chay sau moi khoang thoi gian (hoac force=True) de tiet kiem CPU.
+        Dung OCR (Tesseract) quet dong chu "Map Completed" tren HUD,
+        sau do kiem tra cac icon content muc tieu.
         """
         if not self.ocr_available:
             return
@@ -610,12 +688,18 @@ class AdvancedMapTracker:
         try:
             screenshot = pyautogui.screenshot(region=region)
             text = pytesseract.image_to_string(Image.fromarray(np.array(screenshot))).lower()
-            keywords = getattr(config, "MAP_COMPLETE_KEYWORDS", ["map complete", "map completed"])
+            keywords = getattr(config, "MAP_COMPLETE_KEYWORDS", ["map completed"])
             for kw in keywords:
                 if kw in text:
-                    self.boss_killed = True
-                    print("[MAP TRACKER] Phat hien 'Map Complete' qua OCR!")
+                    self.map_completed = True
+                    print("[MAP TRACKER] Phat hien 'Map Completed' qua OCR!")
                     break
+
+            # Kiem tra content neu Map Completed (hoac bat cu khi nao co the)
+            if self.templates:
+                self.content_completed = self._check_content_targets(screenshot)
+                if self.map_completed and not self.content_completed:
+                    print("[MAP TRACKER] Map Completed nhung content chua xong, tiep tuc quet.")
         except Exception as e:
             print(f"[MAP TRACKER] OCR loi: {e}")
 
@@ -629,11 +713,12 @@ class AdvancedMapTracker:
     def should_exit_map(self):
         """
         Dieu kien thoat map:
-        - PHAI tieu diet xong Boss (boss_killed = True)
+        - Map Completed (OCR) VA content muc tieu da xong
           VA khong con quai/loot xung quanh (idle_steps >= max_idle_search)
         - HOAC safety timeout (idle_steps >= max_idle_search * 3) de tranh mac ket
         """
-        if self.boss_killed and self.idle_steps >= self.max_idle_search:
+        map_done = self.map_completed and self.content_completed
+        if map_done and self.idle_steps >= self.max_idle_search:
             return True
         if self.idle_steps >= self.max_idle_search * 3:
             return True

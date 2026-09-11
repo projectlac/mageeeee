@@ -44,7 +44,13 @@ AOE_SELF_RADIUS = 60        # Vung tam qua gan nhan vat co the la ky nang cua ba
 AOE_SELF_CAST_WINDOW = 0.5  # Giay: hieu ung gan nhan vat bi bo qua sau khi ban vua cast
 
 # Tu khoa OCR nhan dien map hoan thanh
-MAP_COMPLETE_KEYWORDS = ["map complete", "map completed"]
+MAP_COMPLETE_KEYWORDS = ["map completed"]
+
+# Cac icon content muon clear (ten file khong co phan mo rong trong icon_content/)
+# Vi du: ["breach", "ritual"]. De trong [] neu khong quan tam content.
+MAP_CONTENT_TARGETS = ["breach", "ritual"]
+MAP_CONTENT_MATCH_THRESHOLD = 0.6
+MAP_CONTENT_DIFF_THRESHOLD = 10  # So pixel xanh tren diff de xem nhu hoan thanh
 
 # Cau hinh danh sach Currency uu tien nhat (Khong phan biet hoa thuong)
 PRIORITY_CURRENCIES = [

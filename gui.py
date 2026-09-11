@@ -289,6 +289,23 @@ class BotGUI(ctk.CTk):
         self.entry_idle.insert(0, str(getattr(config, 'MAX_IDLE_SEARCH', 30)))
         self.entry_idle.pack(fill="x", pady=(0, 5))
 
+        # O 6.5: Chon content can clear
+        self.lbl_content = ctk.CTkLabel(
+            self.frame_config_right,
+            text="Content can clear (icon muc tieu):"
+        )
+        self.lbl_content.pack(anchor="w", pady=(0, 0))
+
+        self.frame_content = ctk.CTkFrame(self.frame_config_right, fg_color="transparent")
+        self.frame_content.pack(fill="x", pady=(0, 5))
+
+        self.content_checkboxes = {}
+        for name in self._get_content_icons():
+            var = tk.BooleanVar(value=(name in getattr(config, "MAP_CONTENT_TARGETS", [])))
+            cb = ctk.CTkCheckBox(self.frame_content, text=name, variable=var)
+            cb.pack(side="left", padx=(0, 10))
+            self.content_checkboxes[name] = var
+
         # --- Cau hinh Dodge ---
         self.frame_dodge = ctk.CTkFrame(self.frame_config)
         self.frame_dodge.pack(fill="x", padx=10, pady=5)
@@ -491,6 +508,16 @@ class BotGUI(ctk.CTk):
             color = color[1:]
         return len(color) == 6 and all(c in "0123456789abcdefABCDEF" for c in color)
 
+    def _get_content_icons(self):
+        """Liệt kê icon content tu thu muc icon_content/."""
+        if not os.path.isdir("icon_content"):
+            return []
+        icons = []
+        for f in os.listdir("icon_content"):
+            if f.lower().endswith((".webp", ".png", ".jpg", ".jpeg")):
+                icons.append(os.path.splitext(f)[0])
+        return sorted(icons)
+
     def load_gui_config(self):
         """Doc cau hinh da luu tu file JSON va dien len GUI."""
         if not os.path.exists(CONFIG_FILE):
@@ -533,6 +560,8 @@ class BotGUI(ctk.CTk):
             config.DODGE_THRESHOLD = float(saved["DODGE_THRESHOLD"])
         if "SKILL_CONFIG" in saved:
             config.SKILL_CONFIG = saved["SKILL_CONFIG"]
+        if "MAP_CONTENT_TARGETS" in saved:
+            config.MAP_CONTENT_TARGETS = saved["MAP_CONTENT_TARGETS"]
 
         # Dien len cac entry
         if config.GAME_REGION:
@@ -563,6 +592,10 @@ class BotGUI(ctk.CTk):
         self.entry_dodge_threshold.delete(0, "end")
         self.entry_dodge_threshold.insert(0, str(getattr(config, "DODGE_THRESHOLD", 250)))
 
+        targets = set(getattr(config, "MAP_CONTENT_TARGETS", []))
+        for name, var in self.content_checkboxes.items():
+            var.set(name in targets)
+
         self._load_skill_rows(config.SKILL_CONFIG.get("opener", []), "opener")
         self._load_skill_rows(config.SKILL_CONFIG.get("loop", []), "loop")
 
@@ -579,7 +612,8 @@ class BotGUI(ctk.CTk):
             "DODGE_COOLDOWN": config.DODGE_COOLDOWN,
             "DODGE_MODE": config.DODGE_MODE,
             "DODGE_THRESHOLD": config.DODGE_THRESHOLD,
-            "SKILL_CONFIG": config.SKILL_CONFIG
+            "SKILL_CONFIG": config.SKILL_CONFIG,
+            "MAP_CONTENT_TARGETS": getattr(config, "MAP_CONTENT_TARGETS", [])
         }
         try:
             with open(CONFIG_FILE, "w", encoding="utf-8") as f:
@@ -752,6 +786,10 @@ class BotGUI(ctk.CTk):
             "opener": opener_skills,
             "loop": loop_skills
         }
+
+        selected_content = [name for name, var in self.content_checkboxes.items() if var.get()]
+        config.MAP_CONTENT_TARGETS = selected_content
+
         return []
 
     def apply_config(self):
