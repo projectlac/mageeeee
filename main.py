@@ -1,7 +1,7 @@
 import time
 import pyautogui
 import config
-from bot_engine import scan_and_interact_loot, scan_monster_hp, random_step, MageComboState
+from bot_engine import AdvancedMapTracker, random_step, scan_monster_hp, scan_priority_loot_direct, MageComboState
 
 pyautogui.FAILSAFE = True
 
@@ -13,28 +13,49 @@ def main():
     time.sleep(3)
 
     combo = MageComboState(config.SKILL_CONFIG)
-    
-    # Bat dau map moi
+    tracker = AdvancedMapTracker()
     combo.reset_map()
+    combat_timeout = getattr(config, "COMBAT_TIMEOUT", 5)
+    in_combat = False
+    combat_idle = 0
+    last_target_pos = None
 
     while True:
-        # 1. UU TIEN CAO NHAT: Tim va danh quai
+        tracker.check_map_complete_text()
+        if tracker.should_exit_map():
+            print("Map hoan thanh. Dung bot.")
+            break
+
         monster_pos = scan_monster_hp()
+        has_loot = scan_priority_loot_direct()
+        tracker.update_idle(monster_pos, has_loot)
 
         if monster_pos:
-            print(f"Phat hien quai tai {monster_pos}")
-            combo.cast_next_skill(target_pos=monster_pos)
-            continue # Danh xong thi quay lai vong lap quet quai tiep
-            
-        # 2. UU TIEN THU 2: An toan roi thi tim Ruong va Do
-        has_loot = scan_and_interact_loot()
-        
-        if has_loot:
-            # Nhat xong 1 mon/mo ruong thi tiep tuc vong lap de quet xem con do rot ra khong
-            continue 
+            last_target_pos = monster_pos
+            if not in_combat:
+                in_combat = True
+                combat_idle = 0
+                print(f"Phat hien quai moi tai {monster_pos}")
+                combo.reset_map()
+                combo.cast_next_skill(target_pos=monster_pos)
+            else:
+                print(f"Quai van con tai {monster_pos}")
+                combo.cast_next_skill(target_pos=monster_pos)
+            continue
 
-        # 3. UU TIEN CUOI CUNG: Khong quai, khong do -> Di chuyen Ziczac tim vung moi
-        random_step()
+        if in_combat:
+            combat_idle += 1
+            if combat_idle >= combat_timeout:
+                in_combat = False
+                print("Het quai, chuyen sang loot")
+            else:
+                combo.cast_next_skill(target_pos=last_target_pos)
+
+        if not in_combat:
+            if has_loot:
+                print("Da nhat do uu tien")
+            random_step()
+
         time.sleep(0.1)
 
 if __name__ == '__main__':

@@ -14,6 +14,35 @@ MAX_IDLE_SEARCH = 30
 # So vong lap khong thay quai truoc khi thoat khoi trang thai giao tranh
 COMBAT_TIMEOUT = 5
 
+# Cau hinh di chuyen thong minh
+TURN_CHANCE = 0.3  # Xac suat doi huong (0-1)
+BURST_MIN = 3      # So buoc toi thieu giu huong
+BURST_MAX = 6      # So buoc toi da giu huong
+UNSTUCK_THRESHOLD = 12  # So buoc idle de kich hoat thoat ket
+UNSTUCK_DURATION = 1.5  # Thoi gian chay thang (giay)
+
+# Cau hinh dodge / ne chieu
+DODGE_KEY = "space"         # Phim skill di chuyen/dodge
+DODGE_COOLDOWN = 2.0        # Thoi gian hoi giua 2 lan dodge (giay)
+DODGE_MODE = "near_monster" # "off" | "periodic" | "near_monster" | "aoi" | "projectile" | "all"
+DODGE_THRESHOLD = 250       # Khoang cach pixel den tam man hinh de kich hoat near_monster
+
+# Cau hinh phat hien vung AOE tren dat
+# Có the dung 1 cap HSV (AOE_HSV_LOWER/UPPER) hoac nhieu cap (AOE_HSV_RANGES)
+# Ice: trang/cyan S thap; Fire: cam/do; Lightning: xanh/tim
+AOE_HSV_LOWER = [0, 0, 120]
+AOE_HSV_UPPER = [179, 255, 255]
+AOE_HSV_RANGES = [
+    [[0, 0, 150], [179, 80, 255]],     # Ice: trang/xanh nhat, S thap
+    [[0, 80, 120], [35, 255, 255]],    # Fire: do/cam
+    [[90, 80, 120], [170, 255, 255]],  # Lightning: xanh duong/tim
+]
+AOE_MIN_AREA = 300          # Dien tich contour toi thieu de tinh la AOE
+AOE_DILATE_ITERATIONS = 6   # Noi cac manh nho cua vong AOE thanh 1 khoi
+AOE_SAFE_MARGIN = 50        # Khoang cach an toan tu bien vong tron AOE
+AOE_SELF_RADIUS = 60        # Vung tam qua gan nhan vat co the la ky nang cua ban
+AOE_SELF_CAST_WINDOW = 0.5  # Giay: hieu ung gan nhan vat bi bo qua sau khi ban vua cast
+
 # Tu khoa OCR nhan dien map hoan thanh
 MAP_COMPLETE_KEYWORDS = ["map complete", "map completed"]
 

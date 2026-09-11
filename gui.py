@@ -6,7 +6,7 @@ import tkinter as tk
 import customtkinter as ctk
 
 import config
-from bot_engine import AdvancedMapTracker, MageComboState, random_step, scan_monster_hp, scan_priority_loot_direct
+from bot_engine import AdvancedMapTracker, DodgeManager, MageComboState, force_unstuck_step, random_step, scan_monster_hp, scan_priority_loot_direct
 
 # Cau hinh giao dien Dark Mode chuan CustomTkinter
 ctk.set_appearance_mode("Dark")
@@ -213,7 +213,7 @@ class BotGUI(ctk.CTk):
 
         self.btn_snip = ctk.CTkButton(
             self.frame_region_input,
-            text="[Snip] Keo chon vung",
+            text="[Snip] Game",
             width=130,
             command=self._snip_game_region
         )
@@ -272,7 +272,7 @@ class BotGUI(ctk.CTk):
 
         self.btn_snip_map_status = ctk.CTkButton(
             self.frame_map_status_input,
-            text="[Snip] Keo chon vung",
+            text="[Snip] HUD",
             width=130,
             command=self._snip_map_status
         )
@@ -288,6 +288,41 @@ class BotGUI(ctk.CTk):
         self.entry_idle = ctk.CTkEntry(self.frame_config_right)
         self.entry_idle.insert(0, str(getattr(config, 'MAX_IDLE_SEARCH', 30)))
         self.entry_idle.pack(fill="x", pady=(0, 5))
+
+        # --- Cau hinh Dodge ---
+        self.frame_dodge = ctk.CTkFrame(self.frame_config)
+        self.frame_dodge.pack(fill="x", padx=10, pady=5)
+
+        self.lbl_dodge = ctk.CTkLabel(self.frame_dodge, text="Dodge:")
+        self.lbl_dodge.grid(row=0, column=0, padx=(0, 10), pady=5)
+
+        self.lbl_dodge_key = ctk.CTkLabel(self.frame_dodge, text="Phim:")
+        self.lbl_dodge_key.grid(row=0, column=1, pady=5)
+        self.entry_dodge_key = ctk.CTkEntry(self.frame_dodge, width=80)
+        self.entry_dodge_key.insert(0, getattr(config, 'DODGE_KEY', 'space'))
+        self.entry_dodge_key.grid(row=0, column=2, padx=(0, 10), pady=5)
+
+        self.lbl_dodge_mode = ctk.CTkLabel(self.frame_dodge, text="Che do:")
+        self.lbl_dodge_mode.grid(row=0, column=3, pady=5)
+        self.option_dodge_mode = ctk.CTkOptionMenu(
+            self.frame_dodge,
+            values=["off", "periodic", "near_monster", "aoi", "projectile", "all"],
+            width=130
+        )
+        self.option_dodge_mode.set(getattr(config, 'DODGE_MODE', 'near_monster'))
+        self.option_dodge_mode.grid(row=0, column=4, padx=(0, 10), pady=5)
+
+        self.lbl_dodge_cd = ctk.CTkLabel(self.frame_dodge, text="Hoi (s):")
+        self.lbl_dodge_cd.grid(row=0, column=5, pady=5)
+        self.entry_dodge_cooldown = ctk.CTkEntry(self.frame_dodge, width=60)
+        self.entry_dodge_cooldown.insert(0, str(getattr(config, 'DODGE_COOLDOWN', 2.0)))
+        self.entry_dodge_cooldown.grid(row=0, column=6, padx=(0, 10), pady=5)
+
+        self.lbl_dodge_dist = ctk.CTkLabel(self.frame_dodge, text="K/c pix:")
+        self.lbl_dodge_dist.grid(row=0, column=7, pady=5)
+        self.entry_dodge_threshold = ctk.CTkEntry(self.frame_dodge, width=60)
+        self.entry_dodge_threshold.insert(0, str(getattr(config, 'DODGE_THRESHOLD', 250)))
+        self.entry_dodge_threshold.grid(row=0, column=8, pady=5)
 
         # --- Zone 4: Cac nut dieu khien ---
         self.frame_buttons = ctk.CTkFrame(self.frame_top)
@@ -406,9 +441,11 @@ class BotGUI(ctk.CTk):
         self.protocol("WM_DELETE_WINDOW", self.on_closing)
 
     def log(self, message):
-        """In log truc tiep len man hinh GUI."""
-        self.log_textbox.insert("end", f"[{time.strftime('%H:%M:%S')}] {message}\n")
-        self.log_textbox.see("end")
+        """In log an toan tu bat ky thread nao bang cach dung after(0)."""
+        def _append_log():
+            self.log_textbox.insert("end", f"[{time.strftime('%H:%M:%S')}] {message}\n")
+            self.log_textbox.see("end")
+        self.after(0, _append_log)
 
     def add_skill_row(self, section):
         """Them 1 dong ky nang moi vao Opener hoac Loop."""
@@ -486,6 +523,14 @@ class BotGUI(ctk.CTk):
             config.MAP_STATUS_REGION = tuple(saved["MAP_STATUS_REGION"]) if saved["MAP_STATUS_REGION"] else None
         if "MAX_IDLE_SEARCH" in saved:
             config.MAX_IDLE_SEARCH = int(saved["MAX_IDLE_SEARCH"])
+        if "DODGE_KEY" in saved:
+            config.DODGE_KEY = saved["DODGE_KEY"]
+        if "DODGE_COOLDOWN" in saved:
+            config.DODGE_COOLDOWN = float(saved["DODGE_COOLDOWN"])
+        if "DODGE_MODE" in saved:
+            config.DODGE_MODE = saved["DODGE_MODE"]
+        if "DODGE_THRESHOLD" in saved:
+            config.DODGE_THRESHOLD = float(saved["DODGE_THRESHOLD"])
         if "SKILL_CONFIG" in saved:
             config.SKILL_CONFIG = saved["SKILL_CONFIG"]
 
@@ -510,6 +555,14 @@ class BotGUI(ctk.CTk):
         self.entry_idle.delete(0, "end")
         self.entry_idle.insert(0, str(getattr(config, "MAX_IDLE_SEARCH", 30)))
 
+        self.entry_dodge_key.delete(0, "end")
+        self.entry_dodge_key.insert(0, getattr(config, "DODGE_KEY", "space"))
+        self.option_dodge_mode.set(getattr(config, "DODGE_MODE", "near_monster"))
+        self.entry_dodge_cooldown.delete(0, "end")
+        self.entry_dodge_cooldown.insert(0, str(getattr(config, "DODGE_COOLDOWN", 2.0)))
+        self.entry_dodge_threshold.delete(0, "end")
+        self.entry_dodge_threshold.insert(0, str(getattr(config, "DODGE_THRESHOLD", 250)))
+
         self._load_skill_rows(config.SKILL_CONFIG.get("opener", []), "opener")
         self._load_skill_rows(config.SKILL_CONFIG.get("loop", []), "loop")
 
@@ -522,6 +575,10 @@ class BotGUI(ctk.CTk):
             "PRIORITY_CURRENCIES": config.PRIORITY_CURRENCIES,
             "MAP_STATUS_REGION": list(config.MAP_STATUS_REGION) if config.MAP_STATUS_REGION else [],
             "MAX_IDLE_SEARCH": config.MAX_IDLE_SEARCH,
+            "DODGE_KEY": config.DODGE_KEY,
+            "DODGE_COOLDOWN": config.DODGE_COOLDOWN,
+            "DODGE_MODE": config.DODGE_MODE,
+            "DODGE_THRESHOLD": config.DODGE_THRESHOLD,
             "SKILL_CONFIG": config.SKILL_CONFIG
         }
         try:
@@ -645,7 +702,27 @@ class BotGUI(ctk.CTk):
         except ValueError:
             errors.append("So buoc idle khong hop le (phai la so nguyen)")
 
-        # 7. Skill Config
+        # 7. Cau hinh Dodge
+        dodge_key = self.entry_dodge_key.get().strip().lower()
+        dodge_mode = self.option_dodge_mode.get().strip().lower()
+        if dodge_mode not in ("off", "periodic", "near_monster", "aoi", "projectile", "all"):
+            errors.append("Che do Dodge khong hop le (off / periodic / near_monster / aoi / projectile / all)")
+
+        try:
+            dodge_cooldown = float(self.entry_dodge_cooldown.get().strip())
+            if dodge_cooldown < 0:
+                errors.append("Thoi gian hoi Dodge khong duoc am")
+        except ValueError:
+            errors.append("Thoi gian hoi Dodge khong hop le (phai la so)")
+
+        try:
+            dodge_threshold = float(self.entry_dodge_threshold.get().strip())
+            if dodge_threshold <= 0:
+                errors.append("Khoang cach kich hoat Dodge phai lon hon 0")
+        except ValueError:
+            errors.append("Khoang cach kich hoat Dodge khong hop le (phai la so)")
+
+        # 8. Skill Config
         opener_skills, opener_err = self._collect_skills(self.opener_rows)
         loop_skills, loop_err = self._collect_skills(self.loop_rows)
         if opener_err:
@@ -667,6 +744,10 @@ class BotGUI(ctk.CTk):
         config.PRIORITY_CURRENCIES = currencies
         config.MAP_STATUS_REGION = map_status_region
         config.MAX_IDLE_SEARCH = max_idle_search
+        config.DODGE_KEY = dodge_key
+        config.DODGE_COOLDOWN = dodge_cooldown
+        config.DODGE_MODE = dodge_mode
+        config.DODGE_THRESHOLD = dodge_threshold
         config.SKILL_CONFIG = {
             "opener": opener_skills,
             "loop": loop_skills
@@ -712,17 +793,26 @@ class BotGUI(ctk.CTk):
         self.log("Da dung Bot!")
 
     def on_closing(self):
-        """Luu config truoc khi dong cua so."""
+        """Dung bot va luu config truoc khi dong cua so."""
+        self.bot_running = False
+        if self.bot_thread and self.bot_thread.is_alive():
+            self.log("Dang dung bot truoc khi dong cua so...")
+            self.bot_thread.join(timeout=2.5)
         self.apply_config()
         self.destroy()
 
     def run_bot_loop(self):
         combo = MageComboState(config.SKILL_CONFIG)
         tracker = AdvancedMapTracker()
+        dodge = DodgeManager()
         has_opener = bool(config.SKILL_CONFIG.get("opener"))
         in_combat = False
         combat_idle = 0
         combat_timeout = getattr(config, "COMBAT_TIMEOUT", 5)
+        unstuck_threshold = getattr(config, "UNSTUCK_THRESHOLD", 12)
+        unstuck_duration = getattr(config, "UNSTUCK_DURATION", 1.5)
+        unstuck_triggered = False
+        last_target_pos = None
 
         time.sleep(2.0)  # Cho Alt+Tab vao game
 
@@ -740,8 +830,13 @@ class BotGUI(ctk.CTk):
             has_loot = scan_priority_loot_direct()
             tracker.update_idle(monster_pos, has_loot)
 
+            # 0. DODGE
+            if dodge.try_dodge(monster_pos=monster_pos, game_region=config.GAME_REGION):
+                self.log(f"Da nhan Dodge ({config.DODGE_MODE})")
+
             # 1. CO QUA
             if monster_pos:
+                last_target_pos = monster_pos
                 if not in_combat:
                     # Giao tranh moi: dung Opener 1 lan
                     in_combat = True
@@ -749,11 +844,13 @@ class BotGUI(ctk.CTk):
                     self.log(f"Phat hien quai moi tai {monster_pos} -> Bat dau Opener")
                     if has_opener:
                         combo.reset_map()
-                    combo.cast_next_skill(target_pos=monster_pos)
+                    if combo.cast_next_skill(target_pos=monster_pos):
+                        dodge.record_cast(target_pos=monster_pos)
                 else:
                     # Dang giao tranh: tiep tuc Loop (hoac Opener neu chua xong)
                     self.log(f"Quai van con tai {monster_pos} -> Tung skill tiep theo")
-                    combo.cast_next_skill(target_pos=monster_pos)
+                    if combo.cast_next_skill(target_pos=monster_pos):
+                        dodge.record_cast(target_pos=monster_pos)
                 continue
 
             # 2. KHONG QUA
@@ -765,9 +862,11 @@ class BotGUI(ctk.CTk):
                 else:
                     # Van trong giao tranh, tiep tuc cast Loop lien tuc
                     if has_opener and combo.is_opener_done:
-                        combo.cast_next_skill()
+                        if combo.cast_next_skill(target_pos=last_target_pos):
+                            dodge.record_cast(target_pos=last_target_pos)
                     elif not has_opener:
-                        combo.cast_next_skill()
+                        if combo.cast_next_skill(target_pos=last_target_pos):
+                            dodge.record_cast(target_pos=last_target_pos)
 
             # 3. TRANG THAI LOOT
             if not in_combat:
@@ -775,7 +874,16 @@ class BotGUI(ctk.CTk):
                     self.log("Da click nhat mon do uu tien!")
 
                 # 4. MOVE
-                random_step()
+                if tracker.idle_steps >= unstuck_threshold and not unstuck_triggered:
+                    unstuck_triggered = True
+                    self.log(f"Co the bi ket ({tracker.idle_steps} buoc). Chay thang de thoat!")
+                    force_unstuck_step(unstuck_duration)
+                else:
+                    random_step()
+
+                # Reset co bao ket neu da thoat khoi trang thai idle
+                if tracker.idle_steps == 0:
+                    unstuck_triggered = False
 
             time.sleep(0.1)
 
